@@ -1,0 +1,1078 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>我的常用网站</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: "Microsoft YaHei", sans-serif;
+            background: #f5f7fa;
+            height: 100vh;
+            display: flex;
+        }
+
+        .sidebar {
+            width: 260px;
+            background: #fff;
+            box-shadow: 2px 0 8px rgba(0,0,0,0.05);
+            display: flex;
+            flex-direction: column;
+            padding: 20px 15px;
+            flex-shrink: 0;
+        }
+        .sidebar h2 {
+            font-size: 18px;
+            color: #2c3e50;
+            margin-bottom: 15px;
+            text-align: center;
+        }
+        .category-list {
+            list-style: none;
+            flex: 1;
+            overflow-y: auto;
+            margin-bottom: 15px;
+        }
+        .category-list li {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 10px 12px;
+            margin: 2px 0;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: background 0.2s;
+            font-size: 14px;
+            color: #333;
+        }
+        .category-list li.dragging {
+            opacity: 0.5;
+        }
+        .category-list li.drag-over {
+            border-top: 2px solid #3498db;
+        }
+        .category-list li:hover {
+            background: #f0f2f5;
+        }
+        .category-list li.active {
+            background: #3498db;
+            color: #fff;
+            font-weight: bold;
+        }
+        .badge {
+            background: #e0e0e0;
+            color: #555;
+            font-size: 12px;
+            border-radius: 10px;
+            padding: 2px 8px;
+            margin-left: 8px;
+        }
+        .category-list li.active .badge {
+            background: rgba(255,255,255,0.3);
+            color: #fff;
+        }
+        .cat-actions {
+            display: flex;
+            gap: 4px;
+        }
+        .edit-cat-btn, .delete-cat-btn {
+            background: none;
+            border: none;
+            font-size: 14px;
+            cursor: pointer;
+            opacity: 0.5;
+            padding: 0 2px;
+        }
+        .edit-cat-btn {
+            color: #3498db;
+        }
+        .delete-cat-btn {
+            color: #e74c3c;
+        }
+        .edit-cat-btn:hover, .delete-cat-btn:hover {
+            opacity: 1;
+        }
+        .category-list li.static-item .edit-cat-btn,
+        .category-list li.static-item .delete-cat-btn {
+            display: none;
+        }
+        .add-category {
+            display: flex;
+            gap: 5px;
+            margin-top: 10px;
+        }
+        .add-category input {
+            flex: 1;
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            font-size: 13px;
+        }
+        .add-category button {
+            padding: 8px 12px;
+            background: #3498db;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 13px;
+        }
+        .add-category button:hover {
+            background: #2980b9;
+        }
+
+        .main {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            padding: 25px 30px;
+            overflow-y: auto;
+        }
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        .header h1 {
+            font-size: 22px;
+            color: #2c3e50;
+        }
+        .header-actions {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+        .link-count {
+            font-size: 14px;
+            color: #888;
+        }
+        .action-btn {
+            background: #fff;
+            border: 1px solid #ccc;
+            padding: 6px 12px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 13px;
+            transition: background 0.2s;
+        }
+        .action-btn:hover {
+            background: #f0f0f0;
+        }
+        .add-btn {
+            background: #27ae60;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: background 0.2s;
+            align-self: flex-start;
+            margin-bottom: 15px;
+        }
+        .add-btn:hover {
+            background: #219a52;
+        }
+
+        .search-box {
+            margin-bottom: 15px;
+            width: 100%;
+            max-width: 400px;
+        }
+        .search-box input {
+            width: 100%;
+            padding: 10px 15px;
+            border: 1px solid #ddd;
+            border-radius: 20px;
+            font-size: 14px;
+            outline: none;
+            transition: border 0.2s;
+        }
+        .search-box input:focus {
+            border-color: #3498db;
+        }
+
+        .sort-bar {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 15px;
+            align-items: center;
+        }
+        .sort-btn {
+            padding: 6px 12px;
+            border: 1px solid #ddd;
+            background: white;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 13px;
+            transition: background 0.2s;
+        }
+        .sort-btn.active {
+            background: #3498db;
+            color: white;
+            border-color: #3498db;
+        }
+        .sort-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .add-form, .edit-modal {
+            background: white;
+            border-radius: 10px;
+            padding: 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+            display: none;
+        }
+        .add-form.active {
+            display: block;
+        }
+        .edit-modal.active {
+            display: block;
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 1000;
+            width: 90%;
+            max-width: 500px;
+        }
+        .overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.3);
+            z-index: 999;
+        }
+        .overlay.active {
+            display: block;
+        }
+        .add-form input, .add-form textarea, .add-form select,
+        .edit-modal input, .edit-modal textarea, .edit-modal select {
+            width: 100%;
+            padding: 10px;
+            margin: 8px 0 12px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            font-size: 14px;
+            box-sizing: border-box;
+        }
+        .add-form textarea, .edit-modal textarea {
+            resize: vertical;
+            min-height: 60px;
+        }
+        .form-actions {
+            display: flex;
+            gap: 10px;
+            justify-content: flex-end;
+        }
+        .form-actions button {
+            padding: 8px 18px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+        .submit-btn, .save-edit-btn {
+            background: #27ae60;
+            color: white;
+        }
+        .cancel-btn {
+            background: #e0e0e0;
+            color: #333;
+        }
+
+        .link-card {
+            background: white;
+            border-radius: 10px;
+            padding: 18px 20px;
+            margin: 12px 0;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+            transition: transform 0.2s;
+            position: relative;
+        }
+        .link-card.dragging {
+            opacity: 0.5;
+        }
+        .link-card.drag-over {
+            border-top: 2px solid #3498db;
+        }
+        .link-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+        }
+        .link-card a {
+            font-size: 17px;
+            font-weight: bold;
+            color: #3498db;
+            text-decoration: none;
+        }
+        .link-card a:hover {
+            text-decoration: underline;
+        }
+        .desc {
+            margin-top: 6px;
+            color: #555;
+            font-size: 14px;
+        }
+        .card-footer {
+            display: flex;
+            align-items: center;
+            margin-top: 12px;
+            gap: 10px;
+        }
+        .cat-select {
+            padding: 4px 10px;
+            border-radius: 12px;
+            border: 1px solid #ddd;
+            font-size: 12px;
+            background: #f9f9f9;
+            cursor: pointer;
+        }
+        .edit-link-btn {
+            background: none;
+            border: none;
+            color: #3498db;
+            font-size: 16px;
+            cursor: pointer;
+            opacity: 0.6;
+            margin-left: auto;
+        }
+        .delete-btn {
+            background: none;
+            border: none;
+            color: #e74c3c;
+            font-size: 17px;
+            cursor: pointer;
+            opacity: 0.6;
+        }
+        .edit-link-btn:hover, .delete-btn:hover {
+            opacity: 1;
+        }
+        .empty-msg {
+            text-align: center;
+            color: #999;
+            margin: 40px 0;
+        }
+
+        @media (max-width: 700px) {
+            body {
+                flex-direction: column;
+            }
+            .sidebar {
+                width: 100%;
+                flex-direction: row;
+                flex-wrap: wrap;
+                padding: 10px;
+            }
+            .category-list {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 5px;
+            }
+            .category-list li {
+                padding: 6px 12px;
+                font-size: 13px;
+            }
+            .main {
+                padding: 15px;
+            }
+            .search-box {
+                max-width: 100%;
+            }
+            .edit-modal.active {
+                width: 95%;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <aside class="sidebar">
+        <h2>📂 分类管理</h2>
+        <ul id="categoryList" class="category-list"></ul>
+        <div class="add-category">
+            <input type="text" id="newCatName" placeholder="新分类名称" />
+            <button id="addCatBtn">＋</button>
+        </div>
+    </aside>
+
+    <main class="main">
+        <div class="header">
+            <h1 id="currentCategoryTitle">全部链接</h1>
+            <div class="header-actions">
+                <button id="exportBtn" class="action-btn">📥 导出</button>
+                <button id="importBtn" class="action-btn">📤 导入</button>
+            </div>
+        </div>
+        <span class="link-count" id="linkCount" style="margin-bottom: 10px; display:block;">共 0 个链接</span>
+
+        <div class="search-box">
+            <input type="text" id="searchInput" placeholder="🔍 搜索链接名称或描述..." />
+        </div>
+
+        <div class="sort-bar">
+            <span style="font-size:13px; color:#555;">排序：</span>
+            <button class="sort-btn active" data-sort="custom">自定义</button>
+            <button class="sort-btn" data-sort="asc">A → Z</button>
+            <button class="sort-btn" data-sort="desc">Z → A</button>
+        </div>
+
+        <button id="toggleFormBtn" class="add-btn">＋ 新增链接</button>
+
+        <div id="addForm" class="add-form">
+            <input type="text" id="siteName" placeholder="网站名称" />
+            <input type="text" id="siteUrl" placeholder="网址（如 https://example.com）" />
+            <textarea id="siteDesc" placeholder="一句话描述"></textarea>
+            <select id="siteCategory"></select>
+            <div class="form-actions">
+                <button class="cancel-btn" id="cancelBtn">取消</button>
+                <button class="submit-btn" id="submitBtn">添加</button>
+            </div>
+        </div>
+
+        <div id="linksContainer"></div>
+    </main>
+
+    <div class="overlay" id="overlay"></div>
+    <div class="edit-modal" id="editModal">
+        <h3 style="margin-bottom:15px;">编辑链接</h3>
+        <input type="text" id="editSiteName" placeholder="网站名称" />
+        <input type="text" id="editSiteUrl" placeholder="网址" />
+        <textarea id="editSiteDesc" placeholder="一句话描述"></textarea>
+        <select id="editSiteCategory"></select>
+        <div class="form-actions">
+            <button class="cancel-btn" id="cancelEditBtn">取消</button>
+            <button class="save-edit-btn" id="saveEditBtn">保存</button>
+        </div>
+    </div>
+
+    <input type="file" id="importFileInput" accept=".json" style="display: none;" />
+
+    <script>
+        (function() {
+            const STORAGE_KEY = 'mySiteData_v5';
+            const SORT_STORAGE_KEY = 'mySiteSortMode';
+
+            const DEFAULT_CATEGORIES = ["常用", "开发", "学习", "娱乐"];
+            const DEFAULT_LINKS = [
+                { name: "Google", url: "https://www.google.com", desc: "全球搜索引擎", category: "常用" },
+                { name: "GitHub", url: "https://github.com", desc: "代码托管平台", category: "开发" },
+                { name: "MDN Web 文档", url: "https://developer.mozilla.org/zh-CN/", desc: "Web 开发权威资料", category: "学习" }
+            ];
+
+            function loadData() {
+                const stored = localStorage.getItem(STORAGE_KEY);
+                if (stored) {
+                    return JSON.parse(stored);
+                } else {
+                    const initial = { categories: [...DEFAULT_CATEGORIES], links: [...DEFAULT_LINKS] };
+                    saveData(initial);
+                    return initial;
+                }
+            }
+
+            function saveData(data) {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+            }
+
+            function getCustomCategories() {
+                const data = loadData();
+                return data.categories.filter(c => c !== '未分类');
+            }
+
+            function getSelectCategories() {
+                return ['未分类', ...getCustomCategories()];
+            }
+
+            let currentCategory = '全部';
+            let searchKeyword = '';
+            let draggedLinkIndex = null;
+            let draggedCatName = null;
+            let currentEditLinkIndex = null;
+            
+            let currentSort = localStorage.getItem(SORT_STORAGE_KEY) || 'custom';
+
+            function escapeHtml(text) {
+                const div = document.createElement('div');
+                div.textContent = text;
+                return div.innerHTML;
+            }
+
+            function getCategoryCounts() {
+                const data = loadData();
+                const counts = { '全部': data.links.length };
+                counts['未分类'] = data.links.filter(l => l.category === '未分类').length;
+                getCustomCategories().forEach(cat => {
+                    counts[cat] = data.links.filter(l => l.category === cat).length;
+                });
+                return counts;
+            }
+
+            // ========== 渲染侧边栏 ==========
+            function renderSidebar() {
+                const customCategories = getCustomCategories();
+                const counts = getCategoryCounts();
+                const listEl = document.getElementById('categoryList');
+                listEl.innerHTML = '';
+
+                function createCategoryItem(catName, isStatic = false) {
+                    const li = document.createElement('li');
+                    li.className = currentCategory === catName ? 'active' : '';
+                    if (isStatic) li.classList.add('static-item');
+                    li.setAttribute('data-cat', catName);
+                    if (!isStatic) {
+                        li.setAttribute('draggable', 'true');
+                        li.addEventListener('dragstart', handleCatDragStart);
+                        li.addEventListener('dragend', handleCatDragEnd);
+                    }
+                    li.innerHTML = `
+                        <span class="cat-name">${escapeHtml(catName)}</span>
+                        <span class="badge">${counts[catName] || 0}</span>
+                        <div class="cat-actions">
+                            ${!isStatic ? `<button class="edit-cat-btn" data-cat="${escapeHtml(catName)}">✎</button>` : ''}
+                            ${!isStatic ? `<button class="delete-cat-btn" data-cat="${escapeHtml(catName)}">✕</button>` : ''}
+                        </div>
+                    `;
+                    li.addEventListener('click', (e) => {
+                        if (e.target.closest('.edit-cat-btn') || e.target.closest('.delete-cat-btn')) return;
+                        if (draggedCatName) return;
+                        currentCategory = catName;
+                        searchKeyword = '';
+                        document.getElementById('searchInput').value = '';
+                        refreshAll();
+                    });
+                    return li;
+                }
+
+                listEl.appendChild(createCategoryItem('全部', true));
+                listEl.appendChild(createCategoryItem('未分类', true));
+                customCategories.forEach(cat => {
+                    listEl.appendChild(createCategoryItem(cat, false));
+                });
+
+                document.querySelectorAll('.edit-cat-btn').forEach(btn => {
+                    btn.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        renameCategory(btn.dataset.cat);
+                    });
+                });
+
+                document.querySelectorAll('.delete-cat-btn').forEach(btn => {
+                    btn.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        deleteCategory(btn.dataset.cat);
+                    });
+                });
+
+                listEl.addEventListener('dragover', handleCatDragOver);
+                listEl.addEventListener('drop', handleCatDrop);
+            }
+
+            function handleCatDragStart(e) {
+                draggedCatName = this.dataset.cat;
+                this.classList.add('dragging');
+                e.dataTransfer.effectAllowed = 'move';
+                e.dataTransfer.setData('text/plain', draggedCatName);
+            }
+
+            function handleCatDragEnd(e) {
+                this.classList.remove('dragging');
+            }
+
+            function handleCatDragOver(e) {
+                e.preventDefault();
+                e.dataTransfer.dropEffect = 'move';
+                const target = e.target.closest('li[data-cat]');
+                if (!target || target.classList.contains('static-item')) return;
+                document.querySelectorAll('.category-list li').forEach(li => li.classList.remove('drag-over'));
+                target.classList.add('drag-over');
+            }
+
+            function handleCatDrop(e) {
+                e.preventDefault();
+                const target = e.target.closest('li[data-cat]');
+                document.querySelectorAll('.category-list li').forEach(li => li.classList.remove('drag-over'));
+                if (!target || target.classList.contains('static-item') || !draggedCatName) {
+                    draggedCatName = null;
+                    return;
+                }
+                const targetCat = target.dataset.cat;
+                if (targetCat === draggedCatName) {
+                    draggedCatName = null;
+                    return;
+                }
+                const data = loadData();
+                const categories = data.categories;
+                const fromIndex = categories.indexOf(draggedCatName);
+                const toIndex = categories.indexOf(targetCat);
+                if (fromIndex !== -1 && toIndex !== -1) {
+                    const [removed] = categories.splice(fromIndex, 1);
+                    categories.splice(toIndex, 0, removed);
+                    saveData(data);
+                    refreshAll();
+                }
+                draggedCatName = null;
+            }
+
+            // ========== 排序功能 ==========
+            function sortLinks(linksArray) {
+                if (currentSort === 'asc') {
+                    return [...linksArray].sort((a, b) => a.name.localeCompare(b.name, 'zh'));
+                } else if (currentSort === 'desc') {
+                    return [...linksArray].sort((a, b) => b.name.localeCompare(a.name, 'zh'));
+                }
+                return linksArray;
+            }
+
+            // ========== 渲染主区域 ==========
+            function renderMain() {
+                const data = loadData();
+                const selectableCategories = getSelectCategories();
+
+                let filteredLinks;
+                if (currentCategory === '全部') {
+                    filteredLinks = data.links;
+                } else {
+                    filteredLinks = data.links.filter(l => l.category === currentCategory);
+                }
+
+                if (searchKeyword.trim() !== '') {
+                    const keyword = searchKeyword.trim().toLowerCase();
+                    filteredLinks = filteredLinks.filter(link => 
+                        link.name.toLowerCase().includes(keyword) ||
+                        link.desc.toLowerCase().includes(keyword)
+                    );
+                }
+
+                filteredLinks = sortLinks(filteredLinks);
+
+                document.getElementById('currentCategoryTitle').textContent = 
+                    currentCategory === '全部' ? '全部链接' : currentCategory;
+                document.getElementById('linkCount').textContent = `共 ${filteredLinks.length} 个链接`;
+
+                const container = document.getElementById('linksContainer');
+                container.innerHTML = '';
+
+                if (filteredLinks.length === 0) {
+                    container.innerHTML = searchKeyword.trim() !== '' 
+                        ? '<div class="empty-msg">未找到匹配的链接</div>' 
+                        : '<div class="empty-msg">该分类下暂无链接，点击上方按钮添加</div>';
+                    return;
+                }
+
+                const isDraggable = currentSort === 'custom';
+
+                filteredLinks.forEach(link => {
+                    const realIndex = data.links.indexOf(link);
+                    const card = document.createElement('div');
+                    card.className = 'link-card';
+                    if (isDraggable) {
+                        card.setAttribute('draggable', 'true');
+                        card.dataset.index = realIndex;
+                        card.addEventListener('dragstart', handleLinkDragStart);
+                        card.addEventListener('dragend', handleLinkDragEnd);
+                    } else {
+                        card.setAttribute('draggable', 'false');
+                    }
+                    card.dataset.index = realIndex;
+
+                    card.innerHTML = `
+                        <a href="${escapeHtml(link.url)}" target="_blank">${escapeHtml(link.name)}</a>
+                        <div class="desc">${escapeHtml(link.desc)}</div>
+                        <div class="card-footer">
+                            <select class="cat-select" data-index="${realIndex}">
+                                ${selectableCategories.map(cat => 
+                                    `<option value="${cat}" ${link.category === cat ? 'selected' : ''}>${cat}</option>`
+                                ).join('')}
+                            </select>
+                            <button class="edit-link-btn" data-index="${realIndex}" title="编辑">✎</button>
+                            <button class="delete-btn" data-index="${realIndex}" title="删除">✕</button>
+                        </div>
+                    `;
+                    container.appendChild(card);
+                });
+
+                document.querySelectorAll('.cat-select').forEach(select => {
+                    select.addEventListener('change', function() {
+                        changeLinkCategory(parseInt(this.dataset.index), this.value);
+                    });
+                });
+
+                document.querySelectorAll('.edit-link-btn').forEach(btn => {
+                    btn.addEventListener('click', function(e) {
+                        e.stopPropagation();
+                        openEditModal(parseInt(this.dataset.index));
+                    });
+                });
+
+                document.querySelectorAll('.delete-btn').forEach(btn => {
+                    btn.addEventListener('click', function(e) {
+                        e.stopPropagation();
+                        deleteLink(parseInt(this.dataset.index));
+                    });
+                });
+
+                if (isDraggable) {
+                    container.addEventListener('dragover', handleLinkDragOver);
+                    container.addEventListener('drop', handleLinkDrop);
+                } else {
+                    container.removeEventListener('dragover', handleLinkDragOver);
+                    container.removeEventListener('drop', handleLinkDrop);
+                }
+
+                updateSortButtons();
+            }
+
+            function handleLinkDragStart(e) {
+                if (currentSort !== 'custom') return;
+                draggedLinkIndex = parseInt(this.dataset.index);
+                this.classList.add('dragging');
+                e.dataTransfer.effectAllowed = 'move';
+                e.dataTransfer.setData('text/plain', draggedLinkIndex);
+            }
+
+            function handleLinkDragEnd(e) {
+                this.classList.remove('dragging');
+            }
+
+            function handleLinkDragOver(e) {
+                e.preventDefault();
+                e.dataTransfer.dropEffect = 'move';
+                const target = e.target.closest('.link-card');
+                if (!target) return;
+                document.querySelectorAll('.link-card').forEach(card => card.classList.remove('drag-over'));
+                target.classList.add('drag-over');
+            }
+
+            function handleLinkDrop(e) {
+                e.preventDefault();
+                const target = e.target.closest('.link-card');
+                document.querySelectorAll('.link-card').forEach(card => card.classList.remove('drag-over'));
+                if (!target || draggedLinkIndex === null) {
+                    draggedLinkIndex = null;
+                    return;
+                }
+                const targetIndex = parseInt(target.dataset.index);
+                if (targetIndex === draggedLinkIndex) {
+                    draggedLinkIndex = null;
+                    return;
+                }
+                const data = loadData();
+                const links = data.links;
+                if (draggedLinkIndex >= 0 && draggedLinkIndex < links.length &&
+                    targetIndex >= 0 && targetIndex < links.length) {
+                    const [moved] = links.splice(draggedLinkIndex, 1);
+                    links.splice(targetIndex, 0, moved);
+                    saveData(data);
+                    refreshAll();
+                }
+                draggedLinkIndex = null;
+            }
+
+            function updateSortButtons() {
+                document.querySelectorAll('.sort-btn').forEach(btn => {
+                    btn.classList.remove('active');
+                    if (btn.dataset.sort === currentSort) {
+                        btn.classList.add('active');
+                    }
+                });
+            }
+
+            function setSortMode(mode) {
+                if (mode === currentSort) return;
+                currentSort = mode;
+                localStorage.setItem(SORT_STORAGE_KEY, currentSort);
+                refreshAll();
+            }
+
+            function renderCategorySelect(selectElement) {
+                const selectable = getSelectCategories();
+                selectElement.innerHTML = selectable.map(cat => `<option value="${cat}">${cat}</option>`).join('');
+                // 根据当前视图设置默认分类
+                if (currentCategory === '全部') {
+                    selectElement.value = '未分类';
+                } else if (selectable.includes(currentCategory)) {
+                    selectElement.value = currentCategory;
+                } else {
+                    selectElement.value = '未分类';
+                }
+            }
+
+            // ========== 分类重命名 ==========
+            function renameCategory(oldName) {
+                const newName = prompt('请输入新分类名称：', oldName);
+                if (newName === null || newName.trim() === '' || newName.trim() === oldName) return;
+                const trimmed = newName.trim();
+                const data = loadData();
+                if (data.categories.includes(trimmed)) {
+                    alert('分类已存在，请使用其他名称。');
+                    return;
+                }
+                const idx = data.categories.indexOf(oldName);
+                if (idx !== -1) data.categories[idx] = trimmed;
+                data.links.forEach(link => {
+                    if (link.category === oldName) link.category = trimmed;
+                });
+                saveData(data);
+                if (currentCategory === oldName) currentCategory = trimmed;
+                refreshAll();
+            }
+
+            // ========== 编辑链接模态框 ==========
+            function openEditModal(index) {
+                const data = loadData();
+                if (index < 0 || index >= data.links.length) return;
+                const link = data.links[index];
+                currentEditLinkIndex = index;
+                document.getElementById('editSiteName').value = link.name;
+                document.getElementById('editSiteUrl').value = link.url;
+                document.getElementById('editSiteDesc').value = link.desc;
+                const select = document.getElementById('editSiteCategory');
+                // 编辑时不改变默认值，填充后设置原值
+                const selectable = getSelectCategories();
+                select.innerHTML = selectable.map(cat => `<option value="${cat}">${cat}</option>`).join('');
+                select.value = selectable.includes(link.category) ? link.category : '未分类';
+                document.getElementById('editModal').classList.add('active');
+                document.getElementById('overlay').classList.add('active');
+            }
+
+            function closeEditModal() {
+                document.getElementById('editModal').classList.remove('active');
+                document.getElementById('overlay').classList.remove('active');
+                currentEditLinkIndex = null;
+            }
+
+            function saveEdit() {
+                if (currentEditLinkIndex === null) return;
+                const name = document.getElementById('editSiteName').value.trim();
+                const url = document.getElementById('editSiteUrl').value.trim();
+                const desc = document.getElementById('editSiteDesc').value.trim();
+                const category = document.getElementById('editSiteCategory').value;
+                if (!name || !url) {
+                    alert('名称和网址不能为空');
+                    return;
+                }
+                const data = loadData();
+                if (currentEditLinkIndex >= 0 && currentEditLinkIndex < data.links.length) {
+                    data.links[currentEditLinkIndex].name = name;
+                    data.links[currentEditLinkIndex].url = /^https?:\/\//i.test(url) ? url : 'https://' + url;
+                    data.links[currentEditLinkIndex].desc = desc;
+                    data.links[currentEditLinkIndex].category = category;
+                    saveData(data);
+                    refreshAll();
+                }
+                closeEditModal();
+            }
+
+            // ========== 数据操作 ==========
+            function addLink(name, url, desc, category) {
+                if (!name || !url) return;
+                if (!/^https?:\/\//i.test(url)) url = 'https://' + url;
+                const data = loadData();
+                const validCats = getSelectCategories();
+                const finalCat = validCats.includes(category) ? category : '未分类';
+                data.links.push({ name, url, desc, category: finalCat });
+                saveData(data);
+                refreshAll();
+            }
+
+            function deleteLink(index) {
+                const data = loadData();
+                if (index >= 0 && index < data.links.length) {
+                    data.links.splice(index, 1);
+                    saveData(data);
+                    refreshAll();
+                }
+            }
+
+            function changeLinkCategory(index, newCategory) {
+                const data = loadData();
+                if (index >= 0 && index < data.links.length) {
+                    const validCats = getSelectCategories();
+                    data.links[index].category = validCats.includes(newCategory) ? newCategory : '未分类';
+                    saveData(data);
+                    refreshAll();
+                }
+            }
+
+            function addCategory(name) {
+                name = name.trim();
+                if (!name) return;
+                const data = loadData();
+                if (data.categories.includes(name)) {
+                    alert('分类已存在');
+                    return;
+                }
+                data.categories.push(name);
+                saveData(data);
+                refreshAll();
+            }
+
+            function deleteCategory(cat) {
+                if (cat === '未分类' || cat === '全部') return;
+                const data = loadData();
+                const idx = data.categories.indexOf(cat);
+                if (idx === -1) return;
+                data.categories.splice(idx, 1);
+                data.links.forEach(link => {
+                    if (link.category === cat) link.category = '未分类';
+                });
+                saveData(data);
+                if (currentCategory === cat) currentCategory = '全部';
+                refreshAll();
+            }
+
+            // ========== 导出 / 导入 ==========
+            function exportData() {
+                const data = loadData();
+                const jsonStr = JSON.stringify(data, null, 2);
+                const blob = new Blob([jsonStr], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `mylinks_backup_${new Date().toISOString().slice(0,10)}.json`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+            }
+
+            function importData(file) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    try {
+                        const imported = JSON.parse(e.target.result);
+                        if (imported && Array.isArray(imported.categories) && Array.isArray(imported.links)) {
+                            if (confirm('导入数据将替换当前所有链接和分类，确定继续吗？')) {
+                                saveData(imported);
+                                currentCategory = '全部';
+                                searchKeyword = '';
+                                document.getElementById('searchInput').value = '';
+                                refreshAll();
+                                alert('导入成功！');
+                            }
+                        } else {
+                            alert('文件格式不正确，请选择之前导出的 JSON 文件。');
+                        }
+                    } catch (err) {
+                        alert('文件解析失败，请检查文件是否完整。');
+                    }
+                };
+                reader.readAsText(file);
+            }
+
+            // ========== 事件绑定 ==========
+            function bindEvents() {
+                document.querySelectorAll('.sort-btn').forEach(btn => {
+                    btn.addEventListener('click', function() {
+                        setSortMode(this.dataset.sort);
+                    });
+                });
+
+                const toggleBtn = document.getElementById('toggleFormBtn');
+                const addForm = document.getElementById('addForm');
+                const cancelBtn = document.getElementById('cancelBtn');
+                const submitBtn = document.getElementById('submitBtn');
+
+                toggleBtn.addEventListener('click', () => {
+                    addForm.classList.toggle('active');
+                    if (addForm.classList.contains('active')) {
+                        document.getElementById('siteName').value = '';
+                        document.getElementById('siteUrl').value = '';
+                        document.getElementById('siteDesc').value = '';
+                        renderCategorySelect(document.getElementById('siteCategory'));
+                        toggleBtn.textContent = '取消';
+                    } else {
+                        toggleBtn.textContent = '＋ 新增链接';
+                    }
+                });
+
+                cancelBtn.addEventListener('click', () => {
+                    addForm.classList.remove('active');
+                    toggleBtn.textContent = '＋ 新增链接';
+                });
+
+                submitBtn.addEventListener('click', () => {
+                    const name = document.getElementById('siteName').value.trim();
+                    const url = document.getElementById('siteUrl').value.trim();
+                    const desc = document.getElementById('siteDesc').value.trim();
+                    const category = document.getElementById('siteCategory').value;
+                    if (!name || !url) return alert('名称和网址不能为空');
+                    addLink(name, url, desc, category);
+                    addForm.classList.remove('active');
+                    toggleBtn.textContent = '＋ 新增链接';
+                });
+
+                document.getElementById('siteUrl').addEventListener('keypress', (e) => {
+                    if (e.key === 'Enter') submitBtn.click();
+                });
+                document.getElementById('siteDesc').addEventListener('keypress', (e) => {
+                    if (e.key === 'Enter') submitBtn.click();
+                });
+
+                document.getElementById('addCatBtn').addEventListener('click', () => {
+                    const input = document.getElementById('newCatName');
+                    const name = input.value.trim();
+                    if (name) {
+                        addCategory(name);
+                        input.value = '';
+                    }
+                });
+                document.getElementById('newCatName').addEventListener('keypress', (e) => {
+                    if (e.key === 'Enter') document.getElementById('addCatBtn').click();
+                });
+
+                const searchInput = document.getElementById('searchInput');
+                searchInput.addEventListener('input', function() {
+                    searchKeyword = this.value;
+                    renderMain();
+                });
+
+                document.getElementById('exportBtn').addEventListener('click', exportData);
+                const importFileInput = document.getElementById('importFileInput');
+                document.getElementById('importBtn').addEventListener('click', () => importFileInput.click());
+                importFileInput.addEventListener('change', (e) => {
+                    if (e.target.files.length > 0) {
+                        importData(e.target.files[0]);
+                        e.target.value = '';
+                    }
+                });
+
+                document.getElementById('cancelEditBtn').addEventListener('click', closeEditModal);
+                document.getElementById('saveEditBtn').addEventListener('click', saveEdit);
+                document.getElementById('overlay').addEventListener('click', closeEditModal);
+                document.addEventListener('keydown', (e) => {
+                    if (e.key === 'Escape' && currentEditLinkIndex !== null) {
+                        closeEditModal();
+                    }
+                });
+            }
+
+            function refreshAll() {
+                renderSidebar();
+                renderMain();
+            }
+
+            function init() {
+                refreshAll();
+                bindEvents();
+            }
+
+            init();
+        })();
+    </script>
+</body>
+</html>

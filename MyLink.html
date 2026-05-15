@@ -177,11 +177,30 @@
             transition: background 0.2s;
             align-self: flex-start;
             margin-bottom: 15px;
+            margin-right: 10px;
         }
         .add-btn:hover {
             background: #219a52;
         }
-
+        .test-btn {
+            background: #3498db;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: background 0.2s;
+            align-self: flex-start;
+            margin-bottom: 15px;
+        }
+        .test-btn:hover {
+            background: #2980b9;
+        }
+        .test-btn:disabled {
+            background: #95a5a6;
+            cursor: not-allowed;
+        }
         .search-box {
             margin-bottom: 15px;
             width: 100%;
@@ -313,6 +332,27 @@
             transform: translateY(-2px);
             box-shadow: 0 4px 12px rgba(0,0,0,0.1);
         }
+        .link-card .link-title {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .status-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            display: inline-block;
+            flex-shrink: 0;
+        }
+        .status-connected {
+            background-color: #2ecc71;
+        }
+        .status-disconnected {
+            background-color: #bdc3c7;
+        }
+        .status-unknown {
+            display: none;
+        }
         .link-card a {
             font-size: 17px;
             font-weight: bold;
@@ -430,7 +470,10 @@
             <button class="sort-btn" data-sort="desc">Z → A</button>
         </div>
 
-        <button id="toggleFormBtn" class="add-btn">＋ 新增链接</button>
+        <div style="display: flex; gap: 10px;">
+            <button id="toggleFormBtn" class="add-btn">＋ 新增链接</button>
+            <button id="testConnectivityBtn" class="test-btn">🔗 测试连通性</button>
+        </div>
 
         <div id="addForm" class="add-form">
             <input type="text" id="siteName" placeholder="网站名称" />
@@ -472,6 +515,9 @@
                 { name: "GitHub", url: "https://github.com", desc: "代码托管平台", category: "开发" },
                 { name: "MDN Web 文档", url: "https://developer.mozilla.org/zh-CN/", desc: "Web 开发权威资料", category: "学习" }
             ];
+
+            // 连通性状态存储：键为标准化url，值为 'connected' | 'disconnected' | 'unknown'
+            let linkStatusMap = {};
 
             function loadData() {
                 const stored = localStorage.getItem(STORAGE_KEY);
@@ -519,6 +565,55 @@
                     counts[cat] = data.links.filter(l => l.category === cat).length;
                 });
                 return counts;
+            }
+
+            function normalizeUrl(url) {
+                if (!url) return '';
+                url = url.trim();
+                if (!/^https?:\/\//i.test(url)) {
+                    url = 'https://' + url;
+                }
+                return url;
+            }
+
+            function isUrlDuplicate(url, excludeIndex = -1) {
+                const norm = normalizeUrl(url);
+                const data = loadData();
+                return data.links.some((link, idx) => {
+                    if (idx === excludeIndex) return false;
+                    return normalizeUrl(link.url) === norm;
+                });
+            }
+
+            // ========== 连通性测试 ==========
+            async function testConnectivity() {
+                const data = loadData();
+                const testBtn = document.getElementById('testConnectivityBtn');
+                testBtn.disabled = true;
+                testBtn.textContent = '⏳ 测试中...';
+                
+                // 重置状态
+                linkStatusMap = {};
+                refreshAll(); // 立即刷新显示未知状态
+
+                // 并发测试所有链接
+                const promises = data.links.map(async (link) => {
+                    const key = normalizeUrl(link.url);
+                    try {
+                        const controller = new AbortController();
+                        const timeoutId = setTimeout(() => controller.abort(), 5000);
+                        await fetch(link.url, { mode: 'no-cors', signal: controller.signal });
+                        clearTimeout(timeoutId);
+                        linkStatusMap[key] = 'connected';
+                    } catch (e) {
+                        linkStatusMap[key] = 'disconnected';
+                    }
+                });
+
+                await Promise.allSettled(promises);
+                refreshAll(); // 刷新显示结果
+                testBtn.disabled = false;
+                testBtn.textContent = '🔗 测试连通性';
             }
 
             // ========== 渲染侧边栏 ==========
@@ -627,7 +722,6 @@
                 draggedCatName = null;
             }
 
-            // ========== 排序功能 ==========
             function sortLinks(linksArray) {
                 if (currentSort === 'asc') {
                     return [...linksArray].sort((a, b) => a.name.localeCompare(b.name, 'zh'));
@@ -689,8 +783,16 @@
                     }
                     card.dataset.index = realIndex;
 
+                    // 连通性状态
+                    const statusKey = normalizeUrl(link.url);
+                    const status = linkStatusMap[statusKey] || 'unknown';
+                    const statusClass = status === 'connected' ? 'status-connected' : (status === 'disconnected' ? 'status-disconnected' : 'status-unknown');
+
                     card.innerHTML = `
-                        <a href="${escapeHtml(link.url)}" target="_blank">${escapeHtml(link.name)}</a>
+                        <div class="link-title">
+                            <span class="status-dot ${statusClass}"></span>
+                            <a href="${escapeHtml(link.url)}" target="_blank">${escapeHtml(link.name)}</a>
+                        </div>
                         <div class="desc">${escapeHtml(link.desc)}</div>
                         <div class="card-footer">
                             <select class="cat-select" data-index="${realIndex}">
@@ -801,7 +903,6 @@
             function renderCategorySelect(selectElement) {
                 const selectable = getSelectCategories();
                 selectElement.innerHTML = selectable.map(cat => `<option value="${cat}">${cat}</option>`).join('');
-                // 根据当前视图设置默认分类
                 if (currentCategory === '全部') {
                     selectElement.value = '未分类';
                 } else if (selectable.includes(currentCategory)) {
@@ -841,7 +942,6 @@
                 document.getElementById('editSiteUrl').value = link.url;
                 document.getElementById('editSiteDesc').value = link.desc;
                 const select = document.getElementById('editSiteCategory');
-                // 编辑时不改变默认值，填充后设置原值
                 const selectable = getSelectCategories();
                 select.innerHTML = selectable.map(cat => `<option value="${cat}">${cat}</option>`).join('');
                 select.value = selectable.includes(link.category) ? link.category : '未分类';
@@ -865,10 +965,14 @@
                     alert('名称和网址不能为空');
                     return;
                 }
+                if (isUrlDuplicate(url, currentEditLinkIndex)) {
+                    alert('该网址已存在，不能重复添加');
+                    return;
+                }
                 const data = loadData();
                 if (currentEditLinkIndex >= 0 && currentEditLinkIndex < data.links.length) {
                     data.links[currentEditLinkIndex].name = name;
-                    data.links[currentEditLinkIndex].url = /^https?:\/\//i.test(url) ? url : 'https://' + url;
+                    data.links[currentEditLinkIndex].url = normalizeUrl(url);
                     data.links[currentEditLinkIndex].desc = desc;
                     data.links[currentEditLinkIndex].category = category;
                     saveData(data);
@@ -880,11 +984,15 @@
             // ========== 数据操作 ==========
             function addLink(name, url, desc, category) {
                 if (!name || !url) return;
-                if (!/^https?:\/\//i.test(url)) url = 'https://' + url;
+                const normUrl = normalizeUrl(url);
+                if (isUrlDuplicate(normUrl)) {
+                    alert('该网址已存在，不能重复添加');
+                    return;
+                }
                 const data = loadData();
                 const validCats = getSelectCategories();
                 const finalCat = validCats.includes(category) ? category : '未分类';
-                data.links.push({ name, url, desc, category: finalCat });
+                data.links.push({ name, url: normUrl, desc, category: finalCat });
                 saveData(data);
                 refreshAll();
             }
@@ -935,7 +1043,7 @@
                 refreshAll();
             }
 
-            // ========== 导出 / 导入 ==========
+            // ========== 导出 ==========
             function exportData() {
                 const data = loadData();
                 const jsonStr = JSON.stringify(data, null, 2);
@@ -950,25 +1058,57 @@
                 URL.revokeObjectURL(url);
             }
 
+            // ========== 导入（合并）==========
             function importData(file) {
                 const reader = new FileReader();
                 reader.onload = function(e) {
                     try {
                         const imported = JSON.parse(e.target.result);
-                        if (imported && Array.isArray(imported.categories) && Array.isArray(imported.links)) {
-                            if (confirm('导入数据将替换当前所有链接和分类，确定继续吗？')) {
-                                saveData(imported);
-                                currentCategory = '全部';
-                                searchKeyword = '';
-                                document.getElementById('searchInput').value = '';
-                                refreshAll();
-                                alert('导入成功！');
-                            }
-                        } else {
-                            alert('文件格式不正确，请选择之前导出的 JSON 文件。');
+                        if (!imported || !Array.isArray(imported.categories) || !Array.isArray(imported.links)) {
+                            alert('文件格式不正确');
+                            return;
                         }
+                        if (!confirm('导入将会合并到当前数据中，重复域名会自动保留原有链接，是否继续？')) return;
+
+                        const data = loadData();
+                        let added = 0, skipped = 0;
+
+                        const existingCats = new Set(data.categories);
+                        imported.categories.forEach(cat => {
+                            if (cat !== '未分类' && !existingCats.has(cat)) {
+                                data.categories.push(cat);
+                                existingCats.add(cat);
+                            }
+                        });
+
+                        const getHostname = (u) => {
+                            try { return new URL(u).hostname; } catch(e) { return ''; }
+                        };
+                        const existingHosts = new Set();
+                        data.links.forEach(link => {
+                            const host = getHostname(link.url);
+                            if (host) existingHosts.add(host);
+                        });
+
+                        imported.links.forEach(link => {
+                            const host = getHostname(link.url);
+                            if (host && existingHosts.has(host)) {
+                                skipped++;
+                            } else {
+                                data.links.push({ ...link });
+                                if (host) existingHosts.add(host);
+                                added++;
+                            }
+                        });
+
+                        saveData(data);
+                        currentCategory = '全部';
+                        searchKeyword = '';
+                        document.getElementById('searchInput').value = '';
+                        refreshAll();
+                        alert(`导入完成！\n新增 ${added} 个链接\n跳过 ${skipped} 个重复链接`);
                     } catch (err) {
-                        alert('文件解析失败，请检查文件是否完整。');
+                        alert('文件解析失败');
                     }
                 };
                 reader.readAsText(file);
@@ -1059,6 +1199,9 @@
                         closeEditModal();
                     }
                 });
+
+                // 连通性测试按钮
+                document.getElementById('testConnectivityBtn').addEventListener('click', testConnectivity);
             }
 
             function refreshAll() {

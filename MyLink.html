@@ -516,7 +516,6 @@
                 { name: "MDN Web 文档", url: "https://developer.mozilla.org/zh-CN/", desc: "Web 开发权威资料", category: "学习" }
             ];
 
-            // 连通性状态存储：键为标准化url，值为 'connected' | 'disconnected' | 'unknown'
             let linkStatusMap = {};
 
             function loadData() {
@@ -592,11 +591,9 @@
                 testBtn.disabled = true;
                 testBtn.textContent = '⏳ 测试中...';
                 
-                // 重置状态
                 linkStatusMap = {};
-                refreshAll(); // 立即刷新显示未知状态
+                refreshAll();
 
-                // 并发测试所有链接
                 const promises = data.links.map(async (link) => {
                     const key = normalizeUrl(link.url);
                     try {
@@ -611,7 +608,7 @@
                 });
 
                 await Promise.allSettled(promises);
-                refreshAll(); // 刷新显示结果
+                refreshAll();
                 testBtn.disabled = false;
                 testBtn.textContent = '🔗 测试连通性';
             }
@@ -783,7 +780,6 @@
                     }
                     card.dataset.index = realIndex;
 
-                    // 连通性状态
                     const statusKey = normalizeUrl(link.url);
                     const status = linkStatusMap[statusKey] || 'unknown';
                     const statusClass = status === 'connected' ? 'status-connected' : (status === 'disconnected' ? 'status-disconnected' : 'status-unknown');
@@ -912,16 +908,18 @@
                 }
             }
 
-            // ========== 分类重命名 ==========
+            // ========== 分类重命名（带确认） ==========
             function renameCategory(oldName) {
                 const newName = prompt('请输入新分类名称：', oldName);
                 if (newName === null || newName.trim() === '' || newName.trim() === oldName) return;
                 const trimmed = newName.trim();
+                if (trimmed === oldName) return;
                 const data = loadData();
                 if (data.categories.includes(trimmed)) {
                     alert('分类已存在，请使用其他名称。');
                     return;
                 }
+                if (!confirm(`确定将分类 "${oldName}" 重命名为 "${trimmed}" 吗？`)) return;
                 const idx = data.categories.indexOf(oldName);
                 if (idx !== -1) data.categories[idx] = trimmed;
                 data.links.forEach(link => {
@@ -997,13 +995,15 @@
                 refreshAll();
             }
 
+            // ========== 删除链接（带确认） ==========
             function deleteLink(index) {
                 const data = loadData();
-                if (index >= 0 && index < data.links.length) {
-                    data.links.splice(index, 1);
-                    saveData(data);
-                    refreshAll();
-                }
+                if (index < 0 || index >= data.links.length) return;
+                const linkName = data.links[index].name;
+                if (!confirm(`确定要删除链接 "${linkName}" 吗？`)) return;
+                data.links.splice(index, 1);
+                saveData(data);
+                refreshAll();
             }
 
             function changeLinkCategory(index, newCategory) {
@@ -1029,8 +1029,10 @@
                 refreshAll();
             }
 
+            // ========== 删除分类（带确认弹窗） ==========
             function deleteCategory(cat) {
                 if (cat === '未分类' || cat === '全部') return;
+                if (!confirm(`确定要删除分类 "${cat}" 吗？该分类下的所有链接将移至“未分类”。`)) return;
                 const data = loadData();
                 const idx = data.categories.indexOf(cat);
                 if (idx === -1) return;
@@ -1200,7 +1202,6 @@
                     }
                 });
 
-                // 连通性测试按钮
                 document.getElementById('testConnectivityBtn').addEventListener('click', testConnectivity);
             }
 
